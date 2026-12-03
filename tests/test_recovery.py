@@ -113,3 +113,26 @@ def test_ensemble_proba():
     # Probabilities should sum to ~1.
     for row in probas:
         assert abs(sum(row) - 1.0) < 0.01
+
+
+def test_ensemble_variants_are_reproducible_across_processes():
+    """Variants must not depend on Python's per-process string hash salt."""
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "from filter_robustness.recovery import EnsembleSmoother\n"
+        "class F:\n"
+        "    def predict(self, v):\n"
+        "        print(repr(v)); return [0] * len(v)\n"
+        "EnsembleSmoother(n_variants=5).predict(F(), ['buy cheap meds now'])\n"
+    )
+    outputs = set()
+    for hash_seed in ("1", "2", "3"):
+        env = dict(os.environ, PYTHONHASHSEED=hash_seed)
+        res = subprocess.run(
+            [sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True
+        )
+        outputs.add(res.stdout)
+    assert len(outputs) == 1
