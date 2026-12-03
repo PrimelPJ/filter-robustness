@@ -27,6 +27,7 @@ from __future__ import annotations
 import random
 import re
 import unicodedata
+import zlib
 from dataclasses import dataclass
 
 import numpy as np
@@ -145,6 +146,15 @@ class AdversarialTrainer:
         return new_filter
 
 
+def _stable_text_seed(text: str) -> int:
+    """Process-independent integer derived from *text*.
+
+    The built-in ``hash()`` on strings is salted per process, so it cannot be
+    used to seed anything that must be reproducible between runs.
+    """
+    return zlib.crc32(text.encode("utf-8"))
+
+
 @dataclass
 class EnsembleSmoother:
     """Classify multiple perturbation variants and vote.
@@ -179,7 +189,7 @@ class EnsembleSmoother:
         for text in texts:
             variants = [text]  # Include original.
             for i in range(self.n_variants):
-                rng = random.Random(self.pipeline.seed + hash(text) + i)
+                rng = random.Random(self.pipeline.seed + _stable_text_seed(text) + i)
                 perturbed = text
                 for p in self.pipeline.perturbations:
                     perturbed = p.apply(perturbed, rng)
@@ -199,7 +209,7 @@ class EnsembleSmoother:
         for text in texts:
             variants = [text]
             for i in range(self.n_variants):
-                rng = random.Random(self.pipeline.seed + hash(text) + i)
+                rng = random.Random(self.pipeline.seed + _stable_text_seed(text) + i)
                 perturbed = text
                 for p in self.pipeline.perturbations:
                     perturbed = p.apply(perturbed, rng)
