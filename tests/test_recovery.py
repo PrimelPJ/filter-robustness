@@ -136,3 +136,25 @@ def test_ensemble_variants_are_reproducible_across_processes():
         )
         outputs.add(res.stdout)
     assert len(outputs) == 1
+
+
+def test_canonicalizer_maps_uppercase_homoglyphs():
+    c = InputCanonicalizer()
+    assert c.canonicalize("Ѕpam") == "spam"
+    assert c.canonicalize("\u0410CCOUNT \u0415RROR") == "account error"
+
+
+def test_canonicalizer_expands_curly_apostrophe_contractions():
+    c = InputCanonicalizer()
+    assert c.canonicalize("Don’t buy") == "do not buy"
+    assert c.canonicalize("it’s free") == "it is free"
+
+
+def test_canonicalizer_strips_zero_width_characters():
+    c = InputCanonicalizer()
+    assert c.canonicalize("bu​y ch⁠eap") == "buy cheap"
+
+
+def test_canonicalizer_leaves_plain_text_alone():
+    c = InputCanonicalizer()
+    assert c.canonicalize("Meeting at 3pm, see you there") == "meeting at 3pm, see you there"

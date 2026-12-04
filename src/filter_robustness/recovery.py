@@ -36,7 +36,23 @@ from .filters import TfidfFilter
 from .perturbations import PerturbationPipeline, _CONTRACTIONS, _HOMOGLYPHS
 
 # Reverse homoglyph map: confusable -> ASCII.
+# Both cases are mapped, because the mapping runs before lowercasing.
 _HOMOGLYPH_REVERSE: dict[str, str] = {v: k for k, v in _HOMOGLYPHS.items()}
+_HOMOGLYPH_REVERSE.update({v.upper(): k.upper() for k, v in _HOMOGLYPHS.items()})
+
+# Typographic apostrophes that should be read as a plain apostrophe.
+_APOSTROPHES = str.maketrans({
+    "\u2019": "'",  # right single quotation mark
+    "\u2018": "'",  # left single quotation mark
+    "\u02bc": "'",  # modifier letter apostrophe
+    "\u00b4": "'",  # acute accent
+    "`": "'",
+})
+
+# Invisible characters that split a word without changing how it looks.
+_INVISIBLE = dict.fromkeys(
+    map(ord, "\u00ad\u200b\u200c\u200d\u2060\ufeff"), None
+)
 
 
 class InputCanonicalizer:
@@ -47,7 +63,7 @@ class InputCanonicalizer:
     2. Lowercase.
     3. Expand contractions.
     4. Collapse whitespace.
-    5. Strip non-ASCII characters that survived NFKC.
+    5. Drop zero width characters and unify typographic apostrophes.
 
     This is a zero-cost defense against character-level perturbations.
     It does not help against semantic attacks (synonym swaps) because
@@ -64,6 +80,8 @@ class InputCanonicalizer:
         text = unicodedata.normalize("NFKC", text)
         # Strip known homoglyphs that survive NFKC (e.g. Cyrillic а → a).
         text = "".join(_HOMOGLYPH_REVERSE.get(ch, ch) for ch in text)
+        # Drop zero width characters and unify apostrophes.
+        text = text.translate(_INVISIBLE).translate(_APOSTROPHES)
         if self.lowercase:
             text = text.lower()
         if self.expand_contractions:
