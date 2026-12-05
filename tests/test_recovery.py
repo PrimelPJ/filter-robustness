@@ -37,6 +37,15 @@ def test_canonicalizer_expands_contractions():
     assert "do not" in c.canonicalize("Don't do this")
 
 
+def test_canonicalizer_expands_whole_word_contractions_only():
+    c = InputCanonicalizer()
+    assert c.canonicalize("It's here") == "it is here"
+    assert c.canonicalize("she'll and he'll go") == "she will and he will go"
+    # Possessives that merely end like a contraction must be left alone.
+    assert c.canonicalize("The audit's results") == "the audit's results"
+    assert c.canonicalize("Your credit's limit") == "your credit's limit"
+
+
 def test_canonicalizer_lowercases():
     c = InputCanonicalizer()
     assert c.canonicalize("HELLO WORLD") == "hello world"

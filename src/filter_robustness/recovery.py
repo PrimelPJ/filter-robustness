@@ -88,7 +88,13 @@ class InputCanonicalizer:
             for contracted, expanded in sorted(
                 _CONTRACTIONS.items(), key=lambda x: -len(x[0])
             ):
-                text = re.sub(re.escape(contracted), expanded, text, flags=re.IGNORECASE)
+                # \b so "it's" is not matched inside "audit's".
+                text = re.sub(
+                    r"\b" + re.escape(contracted) + r"\b",
+                    expanded,
+                    text,
+                    flags=re.IGNORECASE,
+                )
         # Collapse whitespace.
         text = re.sub(r"\s+", " ", text).strip()
         return text
