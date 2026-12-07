@@ -96,3 +96,43 @@ def test_multiple_strategies_independent():
     assert len(report.per_strategy) == 2
     names = {s.name for s in report.per_strategy}
     assert len(names) == 2
+
+
+def test_per_class_uses_matching_clean_predictions_with_multiple_strategies():
+    """A filter that is always right must show 100% clean accuracy in every class."""
+    import numpy as np
+    from filter_robustness.perturbations import Perturbation
+
+    class Identity(Perturbation):
+        def __init__(self, label: str) -> None:
+            self._label = label
+
+        @property
+        def name(self) -> str:
+            return self._label
+
+        def apply(self, text, rng):
+            return text
+
+    class LabelFromText:
+        """Stub filter: the last character of the text is its class."""
+
+        def predict(self, texts):
+            return [int(t[-1]) for t in texts]
+
+        def predict_proba(self, texts):
+            probas = np.zeros((len(texts), 2))
+            for i, t in enumerate(texts):
+                probas[i, int(t[-1])] = 1.0
+            return probas
+
+    texts = ["a0", "b0", "c1", "d1"]
+    labels = [0, 0, 1, 1]
+    pipeline = PerturbationPipeline(perturbations=[Identity("x"), Identity("y")])
+    report = RobustnessEvaluator(pipeline=pipeline, n_variants=1).evaluate(
+        LabelFromText(), texts, labels
+    )
+    for info in report.per_class.values():
+        assert info["clean_acc"] == 1.0
+        assert info["perturbed_acc"] == 1.0
+        assert info["flip_rate"] == 0.0
