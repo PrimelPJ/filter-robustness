@@ -195,10 +195,13 @@ class RobustnessEvaluator:
         worst_name, worst_acc = worst_case_accuracy(per_strat_accs)
 
         # Per-class breakdown using combined perturbation results.
+        # Perturbed results are ordered strategy, then text, then variant, so
+        # the clean predictions must be expanded in the same order.
         expanded_clean_all = []
-        for i in range(len(texts)):
-            for _ in range(self.n_variants * len(self.pipeline.perturbations)):
-                expanded_clean_all.append(clean_preds[i])
+        for _ in self.pipeline.perturbations:
+            for i in range(len(texts)):
+                for _ in range(self.n_variants):
+                    expanded_clean_all.append(clean_preds[i])
 
         per_cls = per_class_robustness(
             expanded_clean_all, all_perturbed_preds,
