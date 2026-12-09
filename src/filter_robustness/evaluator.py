@@ -143,7 +143,8 @@ class RobustnessEvaluator:
         all_perturbed_probas: list[np.ndarray] = []
         all_perturbed_labels: list[int] = []
 
-        n_classes = len(set(labels))
+        # Labels need not be contiguous or all present in the test set.
+        n_classes = max(labels) + 1
 
         for perturbation in self.pipeline.perturbations:
             strat_preds, strat_probas, strat_labels = self._evaluate_strategy(
