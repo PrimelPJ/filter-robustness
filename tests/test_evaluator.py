@@ -136,3 +136,36 @@ def test_per_class_uses_matching_clean_predictions_with_multiple_strategies():
         assert info["clean_acc"] == 1.0
         assert info["perturbed_acc"] == 1.0
         assert info["flip_rate"] == 0.0
+
+
+def test_per_class_keeps_highest_label_when_a_class_is_absent():
+    """Labels 0 and 2 only: class 2 must be reported, not cut off."""
+    import numpy as np
+    from filter_robustness.perturbations import Perturbation
+
+    class Identity(Perturbation):
+        @property
+        def name(self) -> str:
+            return "identity"
+
+        def apply(self, text, rng):
+            return text
+
+    class LabelFromText:
+        def predict(self, texts):
+            return [int(t[-1]) for t in texts]
+
+        def predict_proba(self, texts):
+            probas = np.zeros((len(texts), 3))
+            for i, t in enumerate(texts):
+                probas[i, int(t[-1])] = 1.0
+            return probas
+
+    texts = ["a0", "b0", "c2", "d2"]
+    labels = [0, 0, 2, 2]
+    pipeline = PerturbationPipeline(perturbations=[Identity()])
+    report = RobustnessEvaluator(pipeline=pipeline, n_variants=1).evaluate(
+        LabelFromText(), texts, labels
+    )
+    assert report.per_class[2]["clean_acc"] == 1.0
+    assert report.per_class[2]["perturbed_acc"] == 1.0
