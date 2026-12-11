@@ -165,6 +165,7 @@ class AdversarialTrainer:
             max_features=filt.pipeline.named_steps["tfidf"].max_features,
             ngram_range=filt.pipeline.named_steps["tfidf"].ngram_range,
             C=filt.pipeline.named_steps["clf"].C,
+            lowercase=filt.pipeline.named_steps["tfidf"].lowercase,
         )
         new_filter.fit(aug_texts, aug_labels)
         return new_filter
