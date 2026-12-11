@@ -167,6 +167,7 @@ class RobustnessEvaluator:
                 np.array(expanded_clean_probas),
                 np.array(strat_probas) if strat_probas else np.zeros((0, n_classes)),
                 strat_labels,
+                classes=getattr(filt, "classes_", None),
             )
 
             strategy_reports.append(StrategyReport(

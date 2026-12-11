@@ -104,18 +104,25 @@ def confidence_shift(
     clean_probas: np.ndarray,
     perturbed_probas: np.ndarray,
     true_labels: list[int],
+    classes: list[int] | np.ndarray | None = None,
 ) -> float:
     """Mean change in confidence for the true class under perturbation.
 
     A negative value means the model is less confident on perturbed inputs.
     The magnitude indicates how much the probability mass shifted away
     from the correct class.
+
+    ``classes`` gives the class label of each probability column (for
+    example ``filt.classes_``). Without it, labels are assumed to be the
+    column indices 0..n-1. Labels that have no column are skipped.
     """
+    column_of = None if classes is None else {int(c): j for j, c in enumerate(classes)}
     shifts: list[float] = []
     for i, label in enumerate(true_labels):
-        if label < clean_probas.shape[1] and label < perturbed_probas.shape[1]:
-            clean_conf = clean_probas[i, label]
-            perturbed_conf = perturbed_probas[i, label]
+        column = label if column_of is None else column_of.get(int(label), -1)
+        if 0 <= column < clean_probas.shape[1] and column < perturbed_probas.shape[1]:
+            clean_conf = clean_probas[i, column]
+            perturbed_conf = perturbed_probas[i, column]
             shifts.append(perturbed_conf - clean_conf)
     if not shifts:
         return 0.0

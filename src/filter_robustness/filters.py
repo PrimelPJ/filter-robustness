@@ -93,12 +93,17 @@ class TfidfFilter:
     def predict_detail(self, text: str) -> FilterResult:
         """Predict a single text with full detail."""
         proba = self.pipeline.predict_proba([text])[0]
-        label = int(np.argmax(proba))
+        column = int(np.argmax(proba))
         return FilterResult(
-            label=label,
-            confidence=float(proba[label]),
+            label=int(self.classes_[column]),
+            confidence=float(proba[column]),
             probabilities=proba,
         )
+
+    @property
+    def classes_(self) -> np.ndarray:
+        """Class labels in the same order as the columns of ``predict_proba``."""
+        return self.pipeline.classes_
 
     @property
     def is_fitted(self) -> bool:
