@@ -167,3 +167,11 @@ def test_canonicalizer_strips_zero_width_characters():
 def test_canonicalizer_leaves_plain_text_alone():
     c = InputCanonicalizer()
     assert c.canonicalize("Meeting at 3pm, see you there") == "meeting at 3pm, see you there"
+
+
+def test_retrain_keeps_lowercase_setting():
+    texts, labels = load_spam_dataset()
+    filt = TfidfFilter(lowercase=False)
+    filt.fit(texts, labels)
+    new = AdversarialTrainer().retrain(filt, texts, labels)
+    assert new.pipeline.named_steps["tfidf"].lowercase is False
