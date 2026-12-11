@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from filter_robustness.evaluator import RobustnessEvaluator
 from filter_robustness.filters import TfidfFilter, load_spam_dataset
 from filter_robustness.perturbations import (
@@ -169,3 +171,38 @@ def test_per_class_keeps_highest_label_when_a_class_is_absent():
     )
     assert report.per_class[2]["clean_acc"] == 1.0
     assert report.per_class[2]["perturbed_acc"] == 1.0
+
+
+def test_confidence_shift_uses_true_class_column_for_offset_labels():
+    """Labels 1 and 2 (no class 0): probability columns are 0 and 1, not 1 and 2."""
+    import numpy as np
+
+    texts, labels = load_spam_dataset()
+    offset = [label + 1 for label in labels]  # ham=1, spam=2
+    filt = TfidfFilter(max_features=1000)
+    filt.fit(texts, offset)
+
+    perturbation = CharacterNoise(rate=0.3)
+    pipeline = PerturbationPipeline(perturbations=[perturbation], n_variants=2, seed=7)
+    evaluator = RobustnessEvaluator(pipeline=pipeline, n_variants=2)
+    report = evaluator.evaluate(filt, texts, offset)
+
+    _, strat_probas, strat_labels = evaluator._evaluate_strategy(filt, texts, offset, perturbation)
+    clean_probas = filt.predict_proba(texts)
+    expected = []
+    for k, label in enumerate(strat_labels):
+        column = int(np.searchsorted(filt.pipeline.classes_, label))
+        expected.append(strat_probas[k][column] - clean_probas[k // 2][column])
+
+    assert report.per_strategy[0].confidence_shift == pytest.approx(float(np.mean(expected)))
+
+
+def test_predict_detail_returns_class_label_not_column_index():
+    texts, labels = load_spam_dataset()
+    offset = [label + 1 for label in labels]
+    filt = TfidfFilter(max_features=1000)
+    filt.fit(texts, offset)
+
+    detail = filt.predict_detail(texts[0])  # an obvious spam message
+    assert detail.label == 2
+    assert detail.confidence == pytest.approx(float(detail.probabilities.max()))
