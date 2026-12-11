@@ -154,3 +154,29 @@ def test_pipeline_labeled():
     labeled = pipeline.generate_labeled("This is a good product")
     assert len(labeled) == 3
     assert all("original" in d and "perturbed" in d for d in labeled)
+
+
+def test_contraction_flip_contracts_expanded_text():
+    p = ContractionFlip()
+    assert p.apply("I do not want this", random.Random(0)) == "I don't want this"
+    assert p.apply("It is free", random.Random(0)) == "It's free"
+
+
+def test_contraction_flip_expands_every_contraction():
+    p = ContractionFlip()
+    result = p.apply("I don't like it and you can't win", random.Random(0))
+    assert result == "I do not like it and you cannot win"
+
+
+def test_contraction_flip_only_touches_whole_words():
+    p = ContractionFlip()
+    text = "the bit island is nice"
+    assert p.apply(text, random.Random(0)) == text
+    # One pass, leftmost match first: no second match inside the new text.
+    assert p.apply("You are not going to win", random.Random(0)) == "You're not going to win"
+
+
+def test_contraction_flip_keeps_capitalisation():
+    p = ContractionFlip()
+    assert p.apply("Don't click", random.Random(0)) == "Do not click"
+    assert p.apply("Do not click", random.Random(0)) == "Don't click"
