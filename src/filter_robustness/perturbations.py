@@ -357,31 +357,34 @@ class ContractionFlip(Perturbation):
         return "contraction_flip"
 
     def apply(self, text: str, rng: random.Random) -> str:
-        lower = text.lower()
-        # Try contracting first (longer patterns match first).
-        for expanded, contracted in sorted(_EXPANSIONS.items(), key=lambda x: -len(x[0])):
-            if expanded in lower:
-                idx = lower.find(expanded)
-                original_span = text[idx : idx + len(expanded)]
-                # Preserve leading capitalization.
-                if original_span[0].isupper():
-                    replacement = contracted.capitalize()
-                else:
-                    replacement = contracted
-                text = text[:idx] + replacement + text[idx + len(expanded) :]
-                lower = text.lower()
-        # Then expand any remaining contractions.
-        for contracted, expanded in sorted(_CONTRACTIONS.items(), key=lambda x: -len(x[0])):
-            pattern = re.compile(re.escape(contracted), re.IGNORECASE)
-            match = pattern.search(text)
-            if match:
-                original = match.group()
-                if original[0].isupper():
-                    replacement = expanded.capitalize()
-                else:
-                    replacement = expanded
-                text = text[: match.start()] + replacement + text[match.end() :]
-        return text
+        # Expand contractions if the text has any, otherwise contract the
+        # expanded forms. Doing both in one call would undo the first change.
+        expanded = _swap_phrases(text, _CONTRACTIONS)
+        if expanded != text:
+            return expanded
+        return _swap_phrases(text, _EXPANSIONS)
+
+
+def _swap_phrases(text: str, mapping: dict[str, str]) -> str:
+    """Replace whole-word matches of the mapping keys in one pass.
+
+    Matches never overlap and never see text that was just inserted. Longer
+    phrases are tried first at each position, and a leading capital is kept.
+    """
+    keys = sorted(mapping, key=len, reverse=True)
+    pattern = re.compile(
+        r"(?<![\w'])(?:" + "|".join(re.escape(k) for k in keys) + r")(?![\w'])",
+        re.IGNORECASE,
+    )
+
+    def repl(match: re.Match[str]) -> str:
+        original = match.group()
+        replacement = mapping[original.lower()]
+        if original[0].isupper():
+            replacement = replacement.capitalize()
+        return replacement
+
+    return pattern.sub(repl, text)
 
 
 @dataclass
