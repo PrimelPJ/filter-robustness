@@ -191,20 +191,18 @@ class SynonymSwap(Perturbation):
         words = text.split()
         out: list[str] = []
         for w in words:
-            key = w.lower().strip(string.punctuation)
+            core = w.strip(string.punctuation)
+            key = core.lower()
             if key in _SYNONYM_MAP and rng.random() < self.rate:
+                # Keep punctuation on both sides, and match the case of the word itself.
+                start = w.index(core)
+                lead, trail = w[:start], w[start + len(core):]
                 replacement = rng.choice(_SYNONYM_MAP[key])
-                # Preserve original casing pattern.
-                if w[0].isupper():
+                if core[0].isupper():
                     replacement = replacement.capitalize()
-                if w.isupper():
+                if core.isupper():
                     replacement = replacement.upper()
-                # Preserve trailing punctuation.
-                trail = ""
-                while w and w[-1] in string.punctuation:
-                    trail = w[-1] + trail
-                    w = w[:-1]
-                out.append(replacement + trail)
+                out.append(lead + replacement + trail)
             else:
                 out.append(w)
         return " ".join(out)
