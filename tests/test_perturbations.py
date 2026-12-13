@@ -180,3 +180,32 @@ def test_contraction_flip_keeps_capitalisation():
     p = ContractionFlip()
     assert p.apply("Don't click", random.Random(0)) == "Do not click"
     assert p.apply("Do not click", random.Random(0)) == "Don't click"
+
+
+def test_synonym_swap_keeps_leading_punctuation():
+    p = SynonymSwap(rate=1.0)
+    result = p.apply("(free money) now", random.Random(1))
+    assert result.startswith("(")
+    assert result.endswith(") now")
+    assert result.count("(") == 1 and result.count(")") == 1
+
+
+def test_synonym_swap_keeps_quotes_on_both_sides():
+    p = SynonymSwap(rate=1.0)
+    result = p.apply('He said "buy" today', random.Random(1))
+    assert result.split()[2].startswith('"')
+    assert result.split()[2].endswith('"')
+    assert result.split()[-1] == "today"
+
+
+def test_synonym_swap_capitalizes_quoted_word_like_the_original():
+    p = SynonymSwap(rate=1.0)
+    result = p.apply('"Free" gift', random.Random(1))
+    word = result.split()[0]
+    assert word[0] == '"' and word[1].isupper()
+
+
+def test_synonym_swap_leaves_unknown_words_alone():
+    p = SynonymSwap(rate=1.0)
+    text = '("Meeting" at noon!)'
+    assert p.apply(text, random.Random(1)) == text
